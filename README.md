@@ -1,14 +1,12 @@
-# delayed-auditory-feedback-online
+# DAF Online
 
-medical and therapeutic app
+Free delayed auditory feedback (DAF) and frequency-altered feedback (FAF) in your browser: you speak, and you hear
+yourself a moment later. For stuttering, Parkinson's speech and speaking practice. Your voice stays on your device.
 
-Website online at [https://korayulusan.github.io/delayed-auditory-feedback-online](https://korayulusan.github.io/delayed-auditory-feedback-online)
+Open it: <https://korayulusan.github.io/delayed-auditory-feedback-online/>
 
-Making of DAF Online: [blog post](https://korayulusan.github.io/blog/delayed-auditory-feedback-online-tool/)
+How it was made: [blog post](https://korayulusan.com/blog/i-built-delayed-auditory-feedback-online-tool/)
 
-Implementing FAF: [blog post](https://korayulusan.github.io/blog/frequency-altered-feedback-browser-psola-ola-speech-therapy/)
+This repository holds the built site that GitHub Pages serves.
 
-
-![daf social preview](./daf-social-preview.png)
-
-
+![DAF Online: a line drawing of a woman in headphones whose voice loops back to her ear, and the words: Hear your voice a moment later.](./daf-online-share.jpg)

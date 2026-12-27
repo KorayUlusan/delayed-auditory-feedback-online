@@ -1,1 +1,371 @@
-const CACHE_VERSION="daf-v-2026-12-12T16-53-42-894Z",STATIC_CACHE=`daf-static-${CACHE_VERSION}`,RUNTIME_CACHE=`daf-runtime-${CACHE_VERSION}`,MAX_AGE_STATIC=2592e6,MAX_AGE_HTML=36e5,MAX_AGE_RUNTIME=6048e5,MAX_AGE_IMMUTABLE=31536e6,MAX_RUNTIME_ENTRIES=80,MAX_IMMUTABLE_ENTRIES=200,IMMUTABLE_CACHE=`daf-immutable-${CACHE_VERSION}`,ASSETS_STATIC=["/delayed-auditory-feedback-online/.DS_Store","/delayed-auditory-feedback-online/daf-social-preview.png","/delayed-auditory-feedback-online/delayed-auditory-feedback-stuttering-tool.jpg","/delayed-auditory-feedback-online/favicon/android-icon-144x144.png","/delayed-auditory-feedback-online/favicon/android-icon-192x192.png","/delayed-auditory-feedback-online/favicon/android-icon-36x36.png","/delayed-auditory-feedback-online/favicon/android-icon-48x48.png","/delayed-auditory-feedback-online/favicon/android-icon-72x72.png","/delayed-auditory-feedback-online/favicon/android-icon-96x96.png","/delayed-auditory-feedback-online/favicon/apple-icon-114x114.png","/delayed-auditory-feedback-online/favicon/apple-icon-120x120.png","/delayed-auditory-feedback-online/favicon/apple-icon-144x144.png","/delayed-auditory-feedback-online/favicon/apple-icon-152x152.png","/delayed-auditory-feedback-online/favicon/apple-icon-180x180.png","/delayed-auditory-feedback-online/favicon/apple-icon-57x57.png","/delayed-auditory-feedback-online/favicon/apple-icon-60x60.png","/delayed-auditory-feedback-online/favicon/apple-icon-72x72.png","/delayed-auditory-feedback-online/favicon/apple-icon-76x76.png","/delayed-auditory-feedback-online/favicon/apple-icon-precomposed.png","/delayed-auditory-feedback-online/favicon/apple-icon.png","/delayed-auditory-feedback-online/favicon/favicon-16x16.png","/delayed-auditory-feedback-online/favicon/favicon-32x32.png","/delayed-auditory-feedback-online/favicon/favicon-96x96.png","/delayed-auditory-feedback-online/favicon/favicon.ico","/delayed-auditory-feedback-online/favicon/manifest.json","/delayed-auditory-feedback-online/favicon/ms-icon-144x144.png","/delayed-auditory-feedback-online/favicon/ms-icon-150x150.png","/delayed-auditory-feedback-online/favicon/ms-icon-310x310.png","/delayed-auditory-feedback-online/favicon/ms-icon-70x70.png","/delayed-auditory-feedback-online/icons/no-bluetooth.svg"],ASSETS_JS=[],ASSETS_HTML=["/delayed-auditory-feedback-online/index.html","/delayed-auditory-feedback-online/"],isDev=!1,BASE_PATH=(()=>{const e=self.location.pathname.split("/");return e.pop(),e.join("/")+"/"})(),OFFLINE_URL=BASE_PATH+"index.html";async function stampResponse(e){const a=e.clone(),t=await a.blob(),n=new Headers(a.headers);return n.set("sw-cached-at",String(Date.now())),new Response(t,{status:a.status,statusText:a.statusText,headers:n})}function isStale(e,a){if(!e)return!0;const t=e.headers.get("sw-cached-at");return!t||Date.now()-Number(t)>a}async function trimCache(e,a){const t=await caches.open(e),n=await t.keys();if(n.length<=a)return;const i=await Promise.all(n.map(async e=>{const a=await t.match(e);return{req:e,time:a?Number(a.headers.get("sw-cached-at")??0):0}}));i.sort((e,a)=>e.time-a.time).slice(0,i.length-a).forEach(({req:e})=>t.delete(e))}async function evictExpired(e,a){const t=await caches.open(e),n=await t.keys();await Promise.all(n.map(async e=>{isStale(await t.match(e),a)&&await t.delete(e)}))}async function serveImmutable(e){const a=await caches.open(IMMUTABLE_CACHE),t=await a.match(e);if(t)return t;try{const t=await fetch(e);if(t?.ok){const n=await stampResponse(t);a.put(e,n).then(()=>trimCache(IMMUTABLE_CACHE,200))}return t}catch{return new Response("",{status:504,statusText:"Network error"})}}async function serveNetworkFirst(e){try{const a=await fetch(e);if("opaqueredirect"===a?.type)return a;if(a?.ok){const t=await caches.open(STATIC_CACHE),n=await stampResponse(a);return t.put(e,n),a}}catch{}const a=await caches.open(STATIC_CACHE);return await a.match(e)??await a.match(OFFLINE_URL)??await a.match(BASE_PATH)??new Response("Offline",{status:503,statusText:"Offline"})}async function serveCacheFirst(e,a){const t=await caches.open(STATIC_CACHE),n=await t.match(e);if(n&&!isStale(n,2592e6))return a.waitUntil(revalidateInBackground(e,STATIC_CACHE)),n;const i=await caches.open(RUNTIME_CACHE),o=await i.match(e);if(o&&!isStale(o,6048e5))return a.waitUntil(revalidateInBackground(e,RUNTIME_CACHE)),o;try{const a=await fetch(e);if(a?.ok){const t=await stampResponse(a);await i.put(e,t),trimCache(RUNTIME_CACHE,80)}return a}catch{return n||(o||new Response("",{status:504,statusText:"Network timeout"}))}}async function revalidateInBackground(e,a){try{const t=await fetch(e);if(t?.ok){const n=await caches.open(a);await n.put(e,await stampResponse(t))}}catch{}}self.addEventListener("install",e=>{self.skipWaiting();const a=[...ASSETS_HTML,...ASSETS_JS,...ASSETS_STATIC];e.waitUntil(caches.open(STATIC_CACHE).then(async e=>{await Promise.allSettled(a.map(async a=>{try{const t=await fetch(a,{cache:"no-cache"});t?.ok&&await e.put(a,await stampResponse(t))}catch(e){console.warn("[SW] Precache failed:",a,e)}}))}))}),self.addEventListener("activate",e=>{e.waitUntil((async()=>{const e=new Set([STATIC_CACHE,RUNTIME_CACHE,IMMUTABLE_CACHE]),a=await caches.keys();await Promise.all(a.filter(a=>!e.has(a)).map(e=>caches.delete(e))),await Promise.allSettled([evictExpired(STATIC_CACHE,2592e6),evictExpired(RUNTIME_CACHE,6048e5)]),await self.clients.claim()})())}),self.addEventListener("fetch",e=>{let a;try{a=new URL(e.request.url)}catch{return}if(a.origin!==self.location.origin)return;const t=e.request;a.pathname.startsWith("/_astro/")||a.pathname.includes("/_astro/")?e.respondWith(serveImmutable(t)):"navigate"===t.mode||(t.headers.get("accept")??"").includes("text/html")?e.respondWith(serveNetworkFirst(t)):e.respondWith(serveCacheFirst(t,e))}),self.addEventListener("message",e=>{const{type:a,...t}=e.data??{};switch(a){case"KEEP_ALIVE":e.source?.postMessage({type:"KEEP_ALIVE_CONFIRMATION",timestamp:Date.now()});break;case"VISIBILITY_CHANGE":case"AUDIO_STATE":{const n="VISIBILITY_CHANGE"===a?"VISIBILITY_UPDATE":"AUDIO_STATE_UPDATE";self.clients.matchAll().then(a=>a.forEach(a=>{a.id!==e.source?.id&&a.postMessage({type:n,...t})}));break}}}),self.addEventListener("periodicsync",e=>{"daf-background-sync"===e.tag&&e.waitUntil(Promise.allSettled([evictExpired(STATIC_CACHE,2592e6),evictExpired(RUNTIME_CACHE,6048e5),trimCache(RUNTIME_CACHE,80)]))});
+// DAF Online's service worker: the template. integrations/service-worker.mjs writes it to
+// dist/service-worker.js with this release's VERSION, SHELL and RELEASE filled in. `astro dev` has no worker
+// (src/scripts/site/serviceWorker.ts registers it in production builds only, and removes one left from
+// before). Never rename /service-worker.js: the registrations out there and the kill-switch (kill-switch.js)
+// depend on the address.
+//
+// What it is for: the page opens offline after one visit online, and a tab or app window left open across a
+// release keeps its own release's files. Nothing else (no messages, push or sync: the audio lives in the page).
+//   - Install: SHELL (the page, its scripts and styles, the pitch-shifter worklet, the manifest, the favicon),
+//     all or nothing: if one file fails, this worker isn't installed and the current one goes on serving.
+//   - The page (every navigation): network first; the cached copy when offline, on a 5xx or after
+//     NAV_TIMEOUT_MS. Kept under one key, BASE, whatever the query (settings links, ?source=app). Redirects,
+//     the 404 page and other answers go to the browser as they are.
+//   - /static/ (Astro's output: every name carries a content hash, so a file never changes): cache first, in
+//     HASHED_CACHE, which outlives releases. Each new worker keeps its own release's files and the previous
+//     release's there (a page still open on it may need them) and drops the rest.
+//   - The other SHELL files: cache first. Everything else (other methods, /api/, other sites, range requests,
+//     images outside /static/, robots.txt): the network, untouched.
+//   - Updates: the browser checks /service-worker.js (no-cache in _headers) on each visit. A new release's
+//     worker installs in the background and takes over at once (skipWaiting, clients.claim) without reloading
+//     anything: open pages keep running their release (the worklet is pinned in the page,
+//     src/scripts/daf/audio/pitchShifter/load.ts, and their hashed files stay cached), and the next launch gets the new one. Nothing listens for the
+//     change in the page, so a running session is never cut off.
+
+const BASE = '/delayed-auditory-feedback-online/'; // the site's folder on its host: '/', or '/delayed-auditory-feedback-online/' on GitHub Pages
+const VERSION = 'fe7fb312a4ae'; // the first 12 hex digits of the SHA-256 of the SHELL files (and this template)
+const SHELL = [
+  "/delayed-auditory-feedback-online/",
+  "/delayed-auditory-feedback-online/static/Changelog.astro_astro_type_script_index_0_lang.bYNhmNWu.js",
+  "/delayed-auditory-feedback-online/static/DAFControls.astro_astro_type_script_index_0_lang.8wQojWgp.js",
+  "/delayed-auditory-feedback-online/static/Email.astro_astro_type_script_index_0_lang.DrEZ8Nlc.js",
+  "/delayed-auditory-feedback-online/static/FeedbackForm.astro_astro_type_script_index_0_lang.DelVNEsd.js",
+  "/delayed-auditory-feedback-online/static/InstallPwaButton.astro_astro_type_script_index_0_lang.BgwpkhX_.js",
+  "/delayed-auditory-feedback-online/static/Layout.astro_astro_type_script_index_0_lang.B9diMNvn.js",
+  "/delayed-auditory-feedback-online/static/RangeField.astro_astro_type_script_index_0_lang.D2BoEMIm.js",
+  "/delayed-auditory-feedback-online/static/SiteHeader.astro_astro_type_script_index_0_lang.BPOAIR-L.js",
+  "/delayed-auditory-feedback-online/static/check-delay.Buewn1N7.js",
+  "/delayed-auditory-feedback-online/static/choral-effect-dark.CHFvlyWl.svg",
+  "/delayed-auditory-feedback-online/static/choral-effect-light.CnTtE3O6.svg",
+  "/delayed-auditory-feedback-online/static/counts.BUA9DuTK.js",
+  "/delayed-auditory-feedback-online/static/days.6Nla3VTd.js",
+  "/delayed-auditory-feedback-online/static/feedback-loop-dark.CR6mr8jx.svg",
+  "/delayed-auditory-feedback-online/static/feedback-loop-light.BJklYO0p.svg",
+  "/delayed-auditory-feedback-online/static/guide.BMn9NhgK.js",
+  "/delayed-auditory-feedback-online/static/hear-yourself-dark.DfimraJg.svg",
+  "/delayed-auditory-feedback-online/static/hear-yourself-light.Ew8i2jsg.svg",
+  "/delayed-auditory-feedback-online/static/heard.CziZcqzC.js",
+  "/delayed-auditory-feedback-online/static/help.DchpG_qX.js",
+  "/delayed-auditory-feedback-online/static/index.DdmSJOlO.css",
+  "/delayed-auditory-feedback-online/static/levelLine.vrkEqIQc.js",
+  "/delayed-auditory-feedback-online/static/linkNote.C9NdcZT9.js",
+  "/delayed-auditory-feedback-online/static/loopbackText.I9H3jow6.js",
+  "/delayed-auditory-feedback-online/static/mark-64.5wJ1C_Bf.svg",
+  "/delayed-auditory-feedback-online/static/menu.DVKtrMat.js",
+  "/delayed-auditory-feedback-online/static/micRow.CoFMTS9U.js",
+  "/delayed-auditory-feedback-online/static/ornament-dark.DaRMP0-U.svg",
+  "/delayed-auditory-feedback-online/static/ornament-end-dark.BYwN5j_s.svg",
+  "/delayed-auditory-feedback-online/static/ornament-end-light.BL0rwiXr.svg",
+  "/delayed-auditory-feedback-online/static/ornament-light.DMFLdJ5Q.svg",
+  "/delayed-auditory-feedback-online/static/pitchShifter.worklet-COmgQ4iI.js",
+  "/delayed-auditory-feedback-online/static/reading-aloud-dark.DV5w96fS.svg",
+  "/delayed-auditory-feedback-online/static/reading-aloud-light.xAZIPlre.svg",
+  "/delayed-auditory-feedback-online/static/send-feedback-dark.D0bYH6a8.svg",
+  "/delayed-auditory-feedback-online/static/send-feedback-light.47Nuo1IR.svg",
+  "/delayed-auditory-feedback-online/static/sessionParts.Ai1jqahl.js",
+  "/delayed-auditory-feedback-online/static/ui.C0Ir8y5g.js",
+  "/delayed-auditory-feedback-online/static/user-voice-dark.jLvYII5d.svg",
+  "/delayed-auditory-feedback-online/static/user-voice-light.C7Hn4Et0.svg",
+  "/delayed-auditory-feedback-online/static/who-uses-daf-dark.DKaPUDIB.svg",
+  "/delayed-auditory-feedback-online/static/who-uses-daf-light.ayU5o65t.svg",
+  "/delayed-auditory-feedback-online/static/with-a-child-dark.CRzeUlz0.svg",
+  "/delayed-auditory-feedback-online/static/with-a-child-light.DdVHh9MS.svg",
+  "/delayed-auditory-feedback-online/favicon/manifest.json",
+  "/delayed-auditory-feedback-online/favicon/favicon.svg",
+  "/delayed-auditory-feedback-online/favicon/favicon.ico",
+  "/delayed-auditory-feedback-online/fonts/inter-latin-400-600.d8659634.woff2",
+  "/delayed-auditory-feedback-online/fonts/source-serif-4-latin-600.fc8beea9.woff2"
+];
+const RELEASE = [
+  "/delayed-auditory-feedback-online/static/404.astro_astro_type_script_index_0_lang.KEzwMqES.js",
+  "/delayed-auditory-feedback-online/static/Changelog.astro_astro_type_script_index_0_lang.bYNhmNWu.js",
+  "/delayed-auditory-feedback-online/static/DAFControls.astro_astro_type_script_index_0_lang.8wQojWgp.js",
+  "/delayed-auditory-feedback-online/static/Email.astro_astro_type_script_index_0_lang.DrEZ8Nlc.js",
+  "/delayed-auditory-feedback-online/static/FeedbackForm.astro_astro_type_script_index_0_lang.DelVNEsd.js",
+  "/delayed-auditory-feedback-online/static/InstallPwaButton.astro_astro_type_script_index_0_lang.BgwpkhX_.js",
+  "/delayed-auditory-feedback-online/static/Layout.astro_astro_type_script_index_0_lang.B9diMNvn.js",
+  "/delayed-auditory-feedback-online/static/RangeField.astro_astro_type_script_index_0_lang.D2BoEMIm.js",
+  "/delayed-auditory-feedback-online/static/SiteHeader.astro_astro_type_script_index_0_lang.BPOAIR-L.js",
+  "/delayed-auditory-feedback-online/static/check-delay.Buewn1N7.js",
+  "/delayed-auditory-feedback-online/static/choral-effect-dark.CHFvlyWl.svg",
+  "/delayed-auditory-feedback-online/static/choral-effect-light.CnTtE3O6.svg",
+  "/delayed-auditory-feedback-online/static/counts.BUA9DuTK.js",
+  "/delayed-auditory-feedback-online/static/day-choral-effect-notes-dark.Bmazsze2.svg",
+  "/delayed-auditory-feedback-online/static/day-choral-effect-notes-light.COEOOrd4.svg",
+  "/delayed-auditory-feedback-online/static/day-choral-effect-woolly-hats-dark.64oDqLm_.svg",
+  "/delayed-auditory-feedback-online/static/day-choral-effect-woolly-hats-light.BryVJBWQ.svg",
+  "/delayed-auditory-feedback-online/static/day-hear-yourself-headphones-dark.4yq-3prr.svg",
+  "/delayed-auditory-feedback-online/static/day-hear-yourself-headphones-light.CaHj9E4s.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-balloons-dark.Di_L2uFv.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-balloons-light.DqCKT_2q.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-bubbles-dark.MC59VsmE.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-bubbles-light.sLSkujI3.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-confetti-dark.SC2qBlVF.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-confetti-light.C9cd1Fck.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-balloons-dark.Bozmd1PP.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-balloons-light.DGBMBur3.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-bubbles-dark.CYTNmstI.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-bubbles-light.Cqs7TG6Q.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-confetti-dark.C9d355ch.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-confetti-light.Dt04cKcW.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-evergreen-dark.2T6Wgy9N.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-evergreen-light.BrjFljK2.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-headphones-dark.CnElzDA1.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-headphones-light.DoQnL44a.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-lights-dark.DHjcEYx4.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-lights-light.CCW6T6Vq.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-notes-dark.DmgHz2kb.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-notes-light.CEARdd8q.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-quieter-dark.C85XDQPP.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-quieter-light.BB7e-0MV.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-ribbon-dark.UgGmrXJy.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-ribbon-light.f7Dtv7gL.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-sea-green-dark.NG3hd70d.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-sea-green-light.HZmJ2hH-.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-tulip-dark.C5jU96pn.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-tulip-light.02mxK2zA.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-tulips-dark.BkWM8Nof.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-end-tulips-light.Qa-PwriQ.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-evergreen-dark.CIbOslYe.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-evergreen-light.D868vZ4E.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-headphones-dark.EdZX6Pe7.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-headphones-light.r4IWfJds.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-lights-dark.thutbCYX.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-lights-light.Cr1IlPUr.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-notes-dark.CILRAkMy.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-notes-light.CYoAHiog.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-quieter-dark.Bx8GC52q.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-quieter-light.DqnmK-3i.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-ribbon-dark.DCXJEXoW.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-ribbon-light.D_Bcvf3J.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-sea-green-dark.DALUc5Yl.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-sea-green-light.bREohh1A.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-tulip-dark.CMxXFamC.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-tulip-light.JoBhreSQ.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-tulips-dark.yo_DpQQR.svg",
+  "/delayed-auditory-feedback-online/static/day-ornament-tulips-light.DJa6fBQ4.svg",
+  "/delayed-auditory-feedback-online/static/day-reading-aloud-headphones-dark.BjKHqLeH.svg",
+  "/delayed-auditory-feedback-online/static/day-reading-aloud-headphones-light.B1GE7db8.svg",
+  "/delayed-auditory-feedback-online/static/day-reading-aloud-notes-dark.DgZeUmxh.svg",
+  "/delayed-auditory-feedback-online/static/day-reading-aloud-notes-light.BsVEz9Nk.svg",
+  "/delayed-auditory-feedback-online/static/day-send-feedback-balloons-dark.B5oLgQGD.svg",
+  "/delayed-auditory-feedback-online/static/day-send-feedback-balloons-light.BaKZ-KWh.svg",
+  "/delayed-auditory-feedback-online/static/day-send-feedback-confetti-dark.CR6rVUSI.svg",
+  "/delayed-auditory-feedback-online/static/day-send-feedback-confetti-light.CtxgNQgf.svg",
+  "/delayed-auditory-feedback-online/static/day-send-feedback-notes-dark.ygc7Mi4U.svg",
+  "/delayed-auditory-feedback-online/static/day-send-feedback-notes-light.Dk6BNb2r.svg",
+  "/delayed-auditory-feedback-online/static/day-send-feedback-tulip-stem-dark.CU82j5ks.svg",
+  "/delayed-auditory-feedback-online/static/day-send-feedback-tulip-stem-light.Csc-g1Ns.svg",
+  "/delayed-auditory-feedback-online/static/day-user-voice-headphones-dark.COnF8ZE5.svg",
+  "/delayed-auditory-feedback-online/static/day-user-voice-headphones-light.a62-tjfM.svg",
+  "/delayed-auditory-feedback-online/static/day-user-voice-ribbon-dark.CfZTHilL.svg",
+  "/delayed-auditory-feedback-online/static/day-user-voice-ribbon-light.Bs2fuf6P.svg",
+  "/delayed-auditory-feedback-online/static/day-who-uses-daf-all-party-hats-dark.CPbC1KU1.svg",
+  "/delayed-auditory-feedback-online/static/day-who-uses-daf-all-party-hats-light.B6v6rfTK.svg",
+  "/delayed-auditory-feedback-online/static/day-who-uses-daf-ribbons-dark.Cl6gjte1.svg",
+  "/delayed-auditory-feedback-online/static/day-who-uses-daf-ribbons-light.v50cfVp0.svg",
+  "/delayed-auditory-feedback-online/static/day-who-uses-daf-tulip-dark.CmejhEru.svg",
+  "/delayed-auditory-feedback-online/static/day-who-uses-daf-tulip-light.UdmivllP.svg",
+  "/delayed-auditory-feedback-online/static/day-with-a-child-headphones-dark.DmNG0U6Y.svg",
+  "/delayed-auditory-feedback-online/static/day-with-a-child-headphones-light.CNLPP8OX.svg",
+  "/delayed-auditory-feedback-online/static/day-with-a-child-heart-dark.BBro28-c.svg",
+  "/delayed-auditory-feedback-online/static/day-with-a-child-heart-light.B5nd__rO.svg",
+  "/delayed-auditory-feedback-online/static/day-with-a-child-party-hats-dark.DNSXbr7W.svg",
+  "/delayed-auditory-feedback-online/static/day-with-a-child-party-hats-light.B2giynqW.svg",
+  "/delayed-auditory-feedback-online/static/days.6Nla3VTd.js",
+  "/delayed-auditory-feedback-online/static/feedback-loop-dark.CR6mr8jx.svg",
+  "/delayed-auditory-feedback-online/static/feedback-loop-light.BJklYO0p.svg",
+  "/delayed-auditory-feedback-online/static/guide.BMn9NhgK.js",
+  "/delayed-auditory-feedback-online/static/hear-yourself-dark.DfimraJg.svg",
+  "/delayed-auditory-feedback-online/static/hear-yourself-light.Ew8i2jsg.svg",
+  "/delayed-auditory-feedback-online/static/heard.CziZcqzC.js",
+  "/delayed-auditory-feedback-online/static/help.DchpG_qX.js",
+  "/delayed-auditory-feedback-online/static/index.DdmSJOlO.css",
+  "/delayed-auditory-feedback-online/static/levelLine.vrkEqIQc.js",
+  "/delayed-auditory-feedback-online/static/line-bubbles-dark.ERtbYJAs.svg",
+  "/delayed-auditory-feedback-online/static/line-bubbles-light.Dnvdkn3g.svg",
+  "/delayed-auditory-feedback-online/static/line-bunting-dark.BMi6PTQa.svg",
+  "/delayed-auditory-feedback-online/static/line-bunting-light.CEi_Xupz.svg",
+  "/delayed-auditory-feedback-online/static/line-confetti-dark.CFmtogoe.svg",
+  "/delayed-auditory-feedback-online/static/line-confetti-light.BmLT1Y3d.svg",
+  "/delayed-auditory-feedback-online/static/line-curls-dark.6YfKaiyH.svg",
+  "/delayed-auditory-feedback-online/static/line-curls-light.ofLuZlkU.svg",
+  "/delayed-auditory-feedback-online/static/line-fireworks-dark.Dy0nkaom.svg",
+  "/delayed-auditory-feedback-online/static/line-fireworks-light.DMJNqqVR.svg",
+  "/delayed-auditory-feedback-online/static/line-garland-dark.CVva2GmS.svg",
+  "/delayed-auditory-feedback-online/static/line-garland-light.CHneStC3.svg",
+  "/delayed-auditory-feedback-online/static/line-lights-dark.5zVKF0IQ.svg",
+  "/delayed-auditory-feedback-online/static/line-lights-light.dymBPRCl.svg",
+  "/delayed-auditory-feedback-online/static/line-loud-to-soft-dark.Bw7xfqtr.svg",
+  "/delayed-auditory-feedback-online/static/line-loud-to-soft-light.DYCzOklP.svg",
+  "/delayed-auditory-feedback-online/static/line-notes-dark.CfNqy0Hy.svg",
+  "/delayed-auditory-feedback-online/static/line-notes-light.D2Zp4Wa2.svg",
+  "/delayed-auditory-feedback-online/static/line-paper-chain-dark.BOfJcSES.svg",
+  "/delayed-auditory-feedback-online/static/line-paper-chain-light.BTVc_vWo.svg",
+  "/delayed-auditory-feedback-online/static/line-ribbon-loops-dark.BNucgxC0.svg",
+  "/delayed-auditory-feedback-online/static/line-ribbon-loops-light.Bw5YYZvJ.svg",
+  "/delayed-auditory-feedback-online/static/line-ribbons-dark.BU4vdlfF.svg",
+  "/delayed-auditory-feedback-online/static/line-ribbons-light.DAmozhkp.svg",
+  "/delayed-auditory-feedback-online/static/line-sea-green-dark.B3sGvnbU.svg",
+  "/delayed-auditory-feedback-online/static/line-sea-green-light.COokTrUF.svg",
+  "/delayed-auditory-feedback-online/static/line-stars-dark.D9-oBx45.svg",
+  "/delayed-auditory-feedback-online/static/line-stars-light.C6bR-xOc.svg",
+  "/delayed-auditory-feedback-online/static/line-tulip-groups-dark.DJduz8rE.svg",
+  "/delayed-auditory-feedback-online/static/line-tulip-groups-light.Cgkl7d5K.svg",
+  "/delayed-auditory-feedback-online/static/line-tulips-dark.BQr82Zk1.svg",
+  "/delayed-auditory-feedback-online/static/line-tulips-light.IoEYRmeH.svg",
+  "/delayed-auditory-feedback-online/static/line-voice-bars-dark.8IDZmCjM.svg",
+  "/delayed-auditory-feedback-online/static/line-voice-bars-light.DixZfRJW.svg",
+  "/delayed-auditory-feedback-online/static/linkNote.C9NdcZT9.js",
+  "/delayed-auditory-feedback-online/static/logo-balloons-dark.B6au4OhG.svg",
+  "/delayed-auditory-feedback-online/static/logo-balloons-light.B7EopPuf.svg",
+  "/delayed-auditory-feedback-online/static/logo-bauble-dark.B6ufcVPE.svg",
+  "/delayed-auditory-feedback-online/static/logo-bauble-light.BRNQaAxm.svg",
+  "/delayed-auditory-feedback-online/static/logo-candle-dark.DG490_kJ.svg",
+  "/delayed-auditory-feedback-online/static/logo-candle-light.D_sXBRFR.svg",
+  "/delayed-auditory-feedback-online/static/logo-firework-dark.B1mhBUAU.svg",
+  "/delayed-auditory-feedback-online/static/logo-firework-light.C5LSKesI.svg",
+  "/delayed-auditory-feedback-online/static/logo-headphones-dark.DXADlDtk.svg",
+  "/delayed-auditory-feedback-online/static/logo-headphones-light.D1XONiij.svg",
+  "/delayed-auditory-feedback-online/static/logo-lights-dark.b6iElOj6.svg",
+  "/delayed-auditory-feedback-online/static/logo-lights-light.CP-z24KV.svg",
+  "/delayed-auditory-feedback-online/static/logo-note-dark.DLusk4Kz.svg",
+  "/delayed-auditory-feedback-online/static/logo-note-light.BjA6lHWf.svg",
+  "/delayed-auditory-feedback-online/static/logo-notes-dark.DteD2hAp.svg",
+  "/delayed-auditory-feedback-online/static/logo-notes-light.DRTWz_DO.svg",
+  "/delayed-auditory-feedback-online/static/logo-party-hat-dark.BC2ujcba.svg",
+  "/delayed-auditory-feedback-online/static/logo-party-hat-light.CUU2em8w.svg",
+  "/delayed-auditory-feedback-online/static/logo-ribbon-dark.BROD0GeX.svg",
+  "/delayed-auditory-feedback-online/static/logo-ribbon-light.bKUParmL.svg",
+  "/delayed-auditory-feedback-online/static/logo-streamers-dark.DHLmzL9b.svg",
+  "/delayed-auditory-feedback-online/static/logo-streamers-light.CskwVW_x.svg",
+  "/delayed-auditory-feedback-online/static/logo-tulip-dark.CsMN-yiP.svg",
+  "/delayed-auditory-feedback-online/static/logo-tulip-light.D4EfKaaL.svg",
+  "/delayed-auditory-feedback-online/static/logo-two-bubbles-dark.BymQabYi.svg",
+  "/delayed-auditory-feedback-online/static/logo-two-bubbles-light.BcCnnioi.svg",
+  "/delayed-auditory-feedback-online/static/logo-voice-bars-dark.CLuEAylK.svg",
+  "/delayed-auditory-feedback-online/static/logo-voice-bars-light.BIw6YFi8.svg",
+  "/delayed-auditory-feedback-online/static/loopbackText.I9H3jow6.js",
+  "/delayed-auditory-feedback-online/static/mark-64.5wJ1C_Bf.svg",
+  "/delayed-auditory-feedback-online/static/menu.DVKtrMat.js",
+  "/delayed-auditory-feedback-online/static/micRow.CoFMTS9U.js",
+  "/delayed-auditory-feedback-online/static/ornament-dark.DaRMP0-U.svg",
+  "/delayed-auditory-feedback-online/static/ornament-end-dark.BYwN5j_s.svg",
+  "/delayed-auditory-feedback-online/static/ornament-end-light.BL0rwiXr.svg",
+  "/delayed-auditory-feedback-online/static/ornament-light.DMFLdJ5Q.svg",
+  "/delayed-auditory-feedback-online/static/pitchShifter.worklet-COmgQ4iI.js",
+  "/delayed-auditory-feedback-online/static/reading-aloud-dark.DV5w96fS.svg",
+  "/delayed-auditory-feedback-online/static/reading-aloud-light.xAZIPlre.svg",
+  "/delayed-auditory-feedback-online/static/send-feedback-dark.D0bYH6a8.svg",
+  "/delayed-auditory-feedback-online/static/send-feedback-light.47Nuo1IR.svg",
+  "/delayed-auditory-feedback-online/static/sessionParts.Ai1jqahl.js",
+  "/delayed-auditory-feedback-online/static/ui.C0Ir8y5g.js",
+  "/delayed-auditory-feedback-online/static/user-voice-dark.jLvYII5d.svg",
+  "/delayed-auditory-feedback-online/static/user-voice-light.C7Hn4Et0.svg",
+  "/delayed-auditory-feedback-online/static/who-uses-daf-dark.DKaPUDIB.svg",
+  "/delayed-auditory-feedback-online/static/who-uses-daf-light.ayU5o65t.svg",
+  "/delayed-auditory-feedback-online/static/with-a-child-dark.CRzeUlz0.svg",
+  "/delayed-auditory-feedback-online/static/with-a-child-light.DdVHh9MS.svg"
+]; // every hashed file (/static/) of this release, precached or not
+const SHELL_CACHE = `daf-shell-${VERSION}`;
+const HASHED_CACHE = 'daf-immutable'; // the name the earlier workers used too
+const RELEASE_KEY = `${BASE}daf-immutable-release.json`; // in HASHED_CACHE: the RELEASE of the worker activated last
+const NAV_TIMEOUT_MS = 3000;
+
+const isHashed = (path) => path.startsWith(`${BASE}static/`);
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      const [shell, hashed] = await Promise.all([caches.open(SHELL_CACHE), caches.open(HASHED_CACHE)]);
+      try {
+        await Promise.all(
+          SHELL.map(async (url) => {
+            if (isHashed(url) && (await hashed.match(url))) return; // unchanged since an earlier release
+            // Hashed files may come from the HTTP cache (immutable); the rest is revalidated.
+            const res = await fetch(url, { cache: isHashed(url) ? 'default' : 'no-cache' });
+            if (!res.ok || res.redirected || res.type !== 'basic') throw new Error(`precache ${url}: ${res.status}`);
+            await (isHashed(url) ? hashed : shell).put(url, res);
+          }),
+        );
+      } catch (e) {
+        await caches.delete(SHELL_CACHE); // no half shell left behind; the next visit tries again
+        throw e;
+      }
+      await self.skipWaiting();
+    })(),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      // Also removes the caches of the workers before this design (daf-static-*, daf-runtime-*). Only names of
+      // ours: on korayulusan.github.io the other projects share this storage.
+      for (const name of await caches.keys()) {
+        if (name.startsWith('daf-') && name !== SHELL_CACHE && name !== HASHED_CACHE) await caches.delete(name);
+      }
+      const hashed = await caches.open(HASHED_CACHE);
+      const previous = await hashed
+        .match(RELEASE_KEY)
+        .then((r) => r?.json())
+        .catch(() => undefined);
+      // Without a record (the first worker of this design) nothing is dropped: the next release does it.
+      if (Array.isArray(previous)) {
+        const keep = new Set([...RELEASE, ...previous, RELEASE_KEY].map((u) => new URL(u, location.origin).href));
+        for (const req of await hashed.keys()) if (!keep.has(req.url)) await hashed.delete(req);
+      }
+      await hashed.put(
+        RELEASE_KEY,
+        new Response(JSON.stringify(RELEASE), { headers: { 'Content-Type': 'application/json' } }),
+      );
+      await self.clients.claim();
+    })(),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith(`${BASE}api/`)) return;
+  if (req.headers.has('range')) return; // media seeking needs real 206 answers
+  if (req.mode === 'navigate') event.respondWith(page(event, url));
+  else if (isHashed(url.pathname)) event.respondWith(hashedFile(event));
+  else if (url.pathname !== BASE && SHELL.includes(url.pathname) && !url.search) {
+    event.respondWith(caches.match(url.pathname, { cacheName: SHELL_CACHE }).then((hit) => hit ?? fetch(req)));
+  }
+});
+
+// The page: network first (fresh after a release), the cached copy when offline, on a 5xx or after the timeout.
+async function page(event, url) {
+  const cache = await caches.open(SHELL_CACHE);
+  const network = fetch(event.request).then((res) => {
+    // Only a real 200 of the app is kept, under one key whatever the query. Redirects (opaqueredirect), the
+    // 404 page and errors aren't.
+    if (res.ok && res.type === 'basic' && url.pathname === BASE) event.waitUntil(cache.put(BASE, res.clone()));
+    return res;
+  });
+  event.waitUntil(
+    network.then(
+      () => {},
+      () => {},
+    ),
+  ); // a late answer still refreshes the cache
+  try {
+    const res = await Promise.race([network, new Promise((resolve) => setTimeout(resolve, NAV_TIMEOUT_MS))]);
+    if (res && res.status < 500) return res;
+  } catch {
+    /* offline */
+  }
+  return (await cache.match(BASE)) ?? network; // nothing cached yet: wait for the network after all
+}
+
+// Hashed files never change: cache first, kept across releases (see activate).
+async function hashedFile(event) {
+  const cache = await caches.open(HASHED_CACHE);
+  const hit = await cache.match(event.request);
+  if (hit) return hit;
+  const res = await fetch(event.request);
+  if (res.ok && res.type === 'basic') event.waitUntil(cache.put(event.request, res.clone()));
+  return res;
+}

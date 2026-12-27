@@ -1,0 +1,2 @@
+# Files in dist/ that `wrangler deploy` doesn't upload as assets (Finder metadata copied from public/).
+.DS_Store
