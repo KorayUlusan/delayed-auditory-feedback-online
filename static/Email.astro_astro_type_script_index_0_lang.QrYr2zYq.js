@@ -1,0 +1,1 @@
+import{g as a}from"./ui.BzBlgvDr.js";a();
