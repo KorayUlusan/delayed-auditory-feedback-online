@@ -8,9 +8,9 @@
 // release keeps its own release's files. Nothing else (no messages, push or sync: the audio lives in the page).
 //   - Install: SHELL (the page, its scripts and styles, the pitch-shifter worklet, the manifest, the favicon),
 //     all or nothing: if one file fails, this worker isn't installed and the current one goes on serving.
-//   - The page (every navigation): network first; the cached copy when offline, on a 5xx or after
-//     NAV_TIMEOUT_MS. Kept under one key, BASE, whatever the query (settings links, ?source=app). Redirects,
-//     the 404 page and other answers go to the browser as they are.
+//   - A page (every navigation): network first; the copy the install stored when offline, on a 5xx or after
+//     NAV_TIMEOUT_MS: its own, whatever the query (settings links, ?source=app); for a page without one the home page's,
+//     offline only. Redirects, the 404 page and other answers go to the browser as they are.
 //   - /static/ (Astro's output: every name carries a content hash, so a file never changes): cache first, in
 //     HASHED_CACHE, which outlives releases. Each new worker keeps its own release's files and the previous
 //     release's there (a page still open on it may need them) and drops the rest.
@@ -23,54 +23,61 @@
 //     change in the page, so a running session is never cut off.
 
 const BASE = '/delayed-auditory-feedback-online/'; // the site's folder on its host: '/', or '/delayed-auditory-feedback-online/' on GitHub Pages
-const VERSION = '3863a26bb152'; // the first 12 hex digits of the SHA-256 of the SHELL files (and this template)
+const VERSION = '6b43a9cf20a3'; // the first 12 hex digits of the SHA-256 of the SHELL files (and this template)
 const SHELL = [
   "/delayed-auditory-feedback-online/",
-  "/delayed-auditory-feedback-online/static/Changelog.astro_astro_type_script_index_0_lang.WpduxHGB.js",
-  "/delayed-auditory-feedback-online/static/DAFControls.astro_astro_type_script_index_0_lang.BttUQFZ-.js",
-  "/delayed-auditory-feedback-online/static/Email.astro_astro_type_script_index_0_lang.QrYr2zYq.js",
-  "/delayed-auditory-feedback-online/static/FeedbackForm.astro_astro_type_script_index_0_lang.CTwnRN-h.js",
-  "/delayed-auditory-feedback-online/static/InstallPwaButton.astro_astro_type_script_index_0_lang.4Ev89_Yg.js",
-  "/delayed-auditory-feedback-online/static/Layout.astro_astro_type_script_index_0_lang.mJ9qfFHf.js",
-  "/delayed-auditory-feedback-online/static/RangeField.astro_astro_type_script_index_0_lang.D2BoEMIm.js",
-  "/delayed-auditory-feedback-online/static/SiteHeader.astro_astro_type_script_index_0_lang.ZfYfQHgj.js",
-  "/delayed-auditory-feedback-online/static/check-delay.0179voym.js",
+  "/delayed-auditory-feedback-online/static/Changelog.astro_astro_type_script_index_0_lang.BsoirFhK.js",
+  "/delayed-auditory-feedback-online/static/DAFControls.astro_astro_type_script_index_0_lang.CYsaItxG.js",
+  "/delayed-auditory-feedback-online/static/Email.astro_astro_type_script_index_0_lang.YpGkU10B.js",
+  "/delayed-auditory-feedback-online/static/FeedbackForm.astro_astro_type_script_index_0_lang.CcS4h_LT.js",
+  "/delayed-auditory-feedback-online/static/InstallPwaButton.astro_astro_type_script_index_0_lang.BTJ3Yr3q.js",
+  "/delayed-auditory-feedback-online/static/Layout.astro_astro_type_script_index_0_lang.DlrRMrTZ.js",
+  "/delayed-auditory-feedback-online/static/RangeField.astro_astro_type_script_index_0_lang.CnxQLj3B.js",
+  "/delayed-auditory-feedback-online/static/SiteHeader.astro_astro_type_script_index_0_lang.DXUpE7YC.js",
+  "/delayed-auditory-feedback-online/static/advancedParts.Dv3vWslb.js",
+  "/delayed-auditory-feedback-online/static/check-delay.LKdL15QH.js",
   "/delayed-auditory-feedback-online/static/choral-effect-dark.CHFvlyWl.svg",
   "/delayed-auditory-feedback-online/static/choral-effect-light.CnTtE3O6.svg",
-  "/delayed-auditory-feedback-online/static/counts.p9H3SzuG.js",
+  "/delayed-auditory-feedback-online/static/counts.CCIH9LPo.js",
   "/delayed-auditory-feedback-online/static/days.C57c2x8k.js",
   "/delayed-auditory-feedback-online/static/feedback-loop-dark.CR6mr8jx.svg",
   "/delayed-auditory-feedback-online/static/feedback-loop-light.BJklYO0p.svg",
-  "/delayed-auditory-feedback-online/static/guide.By-ot0JR.js",
+  "/delayed-auditory-feedback-online/static/guide.An94q0mG.js",
   "/delayed-auditory-feedback-online/static/hear-yourself-dark.DfimraJg.svg",
   "/delayed-auditory-feedback-online/static/hear-yourself-light.Ew8i2jsg.svg",
-  "/delayed-auditory-feedback-online/static/heard.DUQWmXZZ.js",
+  "/delayed-auditory-feedback-online/static/heard.9Yzmg7li.js",
   "/delayed-auditory-feedback-online/static/help.DchpG_qX.js",
-  "/delayed-auditory-feedback-online/static/index.Bl5Tcu26.css",
-  "/delayed-auditory-feedback-online/static/levelLine.3OzRbIkj.js",
-  "/delayed-auditory-feedback-online/static/linkNote.CHsNA_2t.js",
-  "/delayed-auditory-feedback-online/static/loopbackText.I9H3jow6.js",
+  "/delayed-auditory-feedback-online/static/homeDelay.DAQvjE7_.js",
+  "/delayed-auditory-feedback-online/static/index.Del6aOWd.css",
+  "/delayed-auditory-feedback-online/static/keptBoost.C3ov4fnH.js",
+  "/delayed-auditory-feedback-online/static/levelLine.-1dfxXrT.js",
+  "/delayed-auditory-feedback-online/static/linkNote.9jxi-j4B.js",
+  "/delayed-auditory-feedback-online/static/loopbackText.BCaTe6GD.js",
   "/delayed-auditory-feedback-online/static/mark-64.5wJ1C_Bf.svg",
-  "/delayed-auditory-feedback-online/static/menu.BMjRary7.js",
-  "/delayed-auditory-feedback-online/static/micRow.CBqjTlhQ.js",
+  "/delayed-auditory-feedback-online/static/menu.PyHOv9CV.js",
   "/delayed-auditory-feedback-online/static/ornament-dark.DaRMP0-U.svg",
   "/delayed-auditory-feedback-online/static/ornament-end-dark.BYwN5j_s.svg",
   "/delayed-auditory-feedback-online/static/ornament-end-light.BL0rwiXr.svg",
   "/delayed-auditory-feedback-online/static/ornament-light.DMFLdJ5Q.svg",
   "/delayed-auditory-feedback-online/static/pitchShifter.worklet-COmgQ4iI.js",
-  "/delayed-auditory-feedback-online/static/platform.l2kdaXMJ.js",
+  "/delayed-auditory-feedback-online/static/platform.FdMH9oji.js",
   "/delayed-auditory-feedback-online/static/reading-aloud-dark.DV5w96fS.svg",
   "/delayed-auditory-feedback-online/static/reading-aloud-light.xAZIPlre.svg",
+  "/delayed-auditory-feedback-online/static/returning.HE1VPZ_v.js",
   "/delayed-auditory-feedback-online/static/send-feedback-dark.D0bYH6a8.svg",
   "/delayed-auditory-feedback-online/static/send-feedback-light.47Nuo1IR.svg",
-  "/delayed-auditory-feedback-online/static/sessionParts.SMaEeifj.js",
-  "/delayed-auditory-feedback-online/static/ui.BzBlgvDr.js",
+  "/delayed-auditory-feedback-online/static/sessionParts.D5WouYie.js",
+  "/delayed-auditory-feedback-online/static/ui.PYQRD8Of.js",
   "/delayed-auditory-feedback-online/static/user-voice-dark.jLvYII5d.svg",
   "/delayed-auditory-feedback-online/static/user-voice-light.C7Hn4Et0.svg",
+  "/delayed-auditory-feedback-online/static/visit.DvNAlCC1.js",
   "/delayed-auditory-feedback-online/static/who-uses-daf-dark.DKaPUDIB.svg",
   "/delayed-auditory-feedback-online/static/who-uses-daf-light.ayU5o65t.svg",
   "/delayed-auditory-feedback-online/static/with-a-child-dark.CRzeUlz0.svg",
   "/delayed-auditory-feedback-online/static/with-a-child-light.DdVHh9MS.svg",
+  "/delayed-auditory-feedback-online/privacy/",
+  "/delayed-auditory-feedback-online/terms/",
+  "/delayed-auditory-feedback-online/research/",
   "/delayed-auditory-feedback-online/favicon/manifest.json",
   "/delayed-auditory-feedback-online/favicon/favicon.svg",
   "/delayed-auditory-feedback-online/favicon/favicon.ico",
@@ -78,19 +85,20 @@ const SHELL = [
   "/delayed-auditory-feedback-online/fonts/source-serif-4-latin-600.fc8beea9.woff2"
 ];
 const RELEASE = [
-  "/delayed-auditory-feedback-online/static/404.astro_astro_type_script_index_0_lang.DHf1P8fn.js",
-  "/delayed-auditory-feedback-online/static/Changelog.astro_astro_type_script_index_0_lang.WpduxHGB.js",
-  "/delayed-auditory-feedback-online/static/DAFControls.astro_astro_type_script_index_0_lang.BttUQFZ-.js",
-  "/delayed-auditory-feedback-online/static/Email.astro_astro_type_script_index_0_lang.QrYr2zYq.js",
-  "/delayed-auditory-feedback-online/static/FeedbackForm.astro_astro_type_script_index_0_lang.CTwnRN-h.js",
-  "/delayed-auditory-feedback-online/static/InstallPwaButton.astro_astro_type_script_index_0_lang.4Ev89_Yg.js",
-  "/delayed-auditory-feedback-online/static/Layout.astro_astro_type_script_index_0_lang.mJ9qfFHf.js",
-  "/delayed-auditory-feedback-online/static/RangeField.astro_astro_type_script_index_0_lang.D2BoEMIm.js",
-  "/delayed-auditory-feedback-online/static/SiteHeader.astro_astro_type_script_index_0_lang.ZfYfQHgj.js",
-  "/delayed-auditory-feedback-online/static/check-delay.0179voym.js",
+  "/delayed-auditory-feedback-online/static/404.astro_astro_type_script_index_0_lang.BW2SAJcQ.js",
+  "/delayed-auditory-feedback-online/static/Changelog.astro_astro_type_script_index_0_lang.BsoirFhK.js",
+  "/delayed-auditory-feedback-online/static/DAFControls.astro_astro_type_script_index_0_lang.CYsaItxG.js",
+  "/delayed-auditory-feedback-online/static/Email.astro_astro_type_script_index_0_lang.YpGkU10B.js",
+  "/delayed-auditory-feedback-online/static/FeedbackForm.astro_astro_type_script_index_0_lang.CcS4h_LT.js",
+  "/delayed-auditory-feedback-online/static/InstallPwaButton.astro_astro_type_script_index_0_lang.BTJ3Yr3q.js",
+  "/delayed-auditory-feedback-online/static/Layout.astro_astro_type_script_index_0_lang.DlrRMrTZ.js",
+  "/delayed-auditory-feedback-online/static/RangeField.astro_astro_type_script_index_0_lang.CnxQLj3B.js",
+  "/delayed-auditory-feedback-online/static/SiteHeader.astro_astro_type_script_index_0_lang.DXUpE7YC.js",
+  "/delayed-auditory-feedback-online/static/advancedParts.Dv3vWslb.js",
+  "/delayed-auditory-feedback-online/static/check-delay.LKdL15QH.js",
   "/delayed-auditory-feedback-online/static/choral-effect-dark.CHFvlyWl.svg",
   "/delayed-auditory-feedback-online/static/choral-effect-light.CnTtE3O6.svg",
-  "/delayed-auditory-feedback-online/static/counts.p9H3SzuG.js",
+  "/delayed-auditory-feedback-online/static/counts.CCIH9LPo.js",
   "/delayed-auditory-feedback-online/static/day-choral-effect-notes-dark.Bmazsze2.svg",
   "/delayed-auditory-feedback-online/static/day-choral-effect-notes-light.COEOOrd4.svg",
   "/delayed-auditory-feedback-online/static/day-choral-effect-woolly-hats-dark.64oDqLm_.svg",
@@ -176,13 +184,15 @@ const RELEASE = [
   "/delayed-auditory-feedback-online/static/days.C57c2x8k.js",
   "/delayed-auditory-feedback-online/static/feedback-loop-dark.CR6mr8jx.svg",
   "/delayed-auditory-feedback-online/static/feedback-loop-light.BJklYO0p.svg",
-  "/delayed-auditory-feedback-online/static/guide.By-ot0JR.js",
+  "/delayed-auditory-feedback-online/static/guide.An94q0mG.js",
   "/delayed-auditory-feedback-online/static/hear-yourself-dark.DfimraJg.svg",
   "/delayed-auditory-feedback-online/static/hear-yourself-light.Ew8i2jsg.svg",
-  "/delayed-auditory-feedback-online/static/heard.DUQWmXZZ.js",
+  "/delayed-auditory-feedback-online/static/heard.9Yzmg7li.js",
   "/delayed-auditory-feedback-online/static/help.DchpG_qX.js",
-  "/delayed-auditory-feedback-online/static/index.Bl5Tcu26.css",
-  "/delayed-auditory-feedback-online/static/levelLine.3OzRbIkj.js",
+  "/delayed-auditory-feedback-online/static/homeDelay.DAQvjE7_.js",
+  "/delayed-auditory-feedback-online/static/index.Del6aOWd.css",
+  "/delayed-auditory-feedback-online/static/keptBoost.C3ov4fnH.js",
+  "/delayed-auditory-feedback-online/static/levelLine.-1dfxXrT.js",
   "/delayed-auditory-feedback-online/static/line-bubbles-dark.ERtbYJAs.svg",
   "/delayed-auditory-feedback-online/static/line-bubbles-light.Dnvdkn3g.svg",
   "/delayed-auditory-feedback-online/static/line-bunting-dark.BMi6PTQa.svg",
@@ -217,7 +227,7 @@ const RELEASE = [
   "/delayed-auditory-feedback-online/static/line-tulips-light.IoEYRmeH.svg",
   "/delayed-auditory-feedback-online/static/line-voice-bars-dark.8IDZmCjM.svg",
   "/delayed-auditory-feedback-online/static/line-voice-bars-light.DixZfRJW.svg",
-  "/delayed-auditory-feedback-online/static/linkNote.CHsNA_2t.js",
+  "/delayed-auditory-feedback-online/static/linkNote.9jxi-j4B.js",
   "/delayed-auditory-feedback-online/static/logo-balloons-dark.B6au4OhG.svg",
   "/delayed-auditory-feedback-online/static/logo-balloons-light.B7EopPuf.svg",
   "/delayed-auditory-feedback-online/static/logo-bauble-dark.B6ufcVPE.svg",
@@ -246,24 +256,25 @@ const RELEASE = [
   "/delayed-auditory-feedback-online/static/logo-two-bubbles-light.BcCnnioi.svg",
   "/delayed-auditory-feedback-online/static/logo-voice-bars-dark.CLuEAylK.svg",
   "/delayed-auditory-feedback-online/static/logo-voice-bars-light.BIw6YFi8.svg",
-  "/delayed-auditory-feedback-online/static/loopbackText.I9H3jow6.js",
+  "/delayed-auditory-feedback-online/static/loopbackText.BCaTe6GD.js",
   "/delayed-auditory-feedback-online/static/mark-64.5wJ1C_Bf.svg",
-  "/delayed-auditory-feedback-online/static/menu.BMjRary7.js",
-  "/delayed-auditory-feedback-online/static/micRow.CBqjTlhQ.js",
+  "/delayed-auditory-feedback-online/static/menu.PyHOv9CV.js",
   "/delayed-auditory-feedback-online/static/ornament-dark.DaRMP0-U.svg",
   "/delayed-auditory-feedback-online/static/ornament-end-dark.BYwN5j_s.svg",
   "/delayed-auditory-feedback-online/static/ornament-end-light.BL0rwiXr.svg",
   "/delayed-auditory-feedback-online/static/ornament-light.DMFLdJ5Q.svg",
   "/delayed-auditory-feedback-online/static/pitchShifter.worklet-COmgQ4iI.js",
-  "/delayed-auditory-feedback-online/static/platform.l2kdaXMJ.js",
+  "/delayed-auditory-feedback-online/static/platform.FdMH9oji.js",
   "/delayed-auditory-feedback-online/static/reading-aloud-dark.DV5w96fS.svg",
   "/delayed-auditory-feedback-online/static/reading-aloud-light.xAZIPlre.svg",
+  "/delayed-auditory-feedback-online/static/returning.HE1VPZ_v.js",
   "/delayed-auditory-feedback-online/static/send-feedback-dark.D0bYH6a8.svg",
   "/delayed-auditory-feedback-online/static/send-feedback-light.47Nuo1IR.svg",
-  "/delayed-auditory-feedback-online/static/sessionParts.SMaEeifj.js",
-  "/delayed-auditory-feedback-online/static/ui.BzBlgvDr.js",
+  "/delayed-auditory-feedback-online/static/sessionParts.D5WouYie.js",
+  "/delayed-auditory-feedback-online/static/ui.PYQRD8Of.js",
   "/delayed-auditory-feedback-online/static/user-voice-dark.jLvYII5d.svg",
   "/delayed-auditory-feedback-online/static/user-voice-light.C7Hn4Et0.svg",
+  "/delayed-auditory-feedback-online/static/visit.DvNAlCC1.js",
   "/delayed-auditory-feedback-online/static/who-uses-daf-dark.DKaPUDIB.svg",
   "/delayed-auditory-feedback-online/static/who-uses-daf-light.ayU5o65t.svg",
   "/delayed-auditory-feedback-online/static/with-a-child-dark.CRzeUlz0.svg",
@@ -341,25 +352,19 @@ self.addEventListener('fetch', (event) => {
 // The page: network first (fresh after a release), the cached copy when offline, on a 5xx or after the timeout.
 async function page(event, url) {
   const cache = await caches.open(SHELL_CACHE);
-  const network = fetch(event.request).then((res) => {
-    // Only a real 200 of the app is kept, under one key whatever the query. Redirects (opaqueredirect), the
-    // 404 page and errors aren't.
-    if (res.ok && res.type === 'basic' && url.pathname === BASE) event.waitUntil(cache.put(BASE, res.clone()));
-    return res;
-  });
-  event.waitUntil(
-    network.then(
-      () => {},
-      () => {},
-    ),
-  ); // a late answer still refreshes the cache
+  // The answer isn't kept: after a release it is the next version's page, whose scripts this cache doesn't have (a
+  // connection lost then left a dead page offline: red team, 28 Dec: N1). The next version's worker brings its own.
+  const own = await cache.match(url.pathname);
+  const network = fetch(event.request);
   try {
-    const res = await Promise.race([network, new Promise((resolve) => setTimeout(resolve, NAV_TIMEOUT_MS))]);
-    if (res && res.status < 500) return res;
+    // Slow: this page's own copy; without one (a page that isn't in SHELL) wait, not another page's (N5)
+    const late = own && new Promise((resolve) => setTimeout(() => resolve(own), NAV_TIMEOUT_MS));
+    const res = await (late ? Promise.race([network, late]) : network);
+    if (res.status < 500) return res;
   } catch {
     /* offline */
   }
-  return (await cache.match(BASE)) ?? network; // nothing cached yet: wait for the network after all
+  return own ?? (await cache.match(BASE)) ?? network;
 }
 
 // Hashed files never change: cache first, kept across releases (see activate).

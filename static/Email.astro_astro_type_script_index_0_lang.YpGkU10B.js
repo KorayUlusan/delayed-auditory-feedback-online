@@ -1,0 +1,1 @@
+import{h as a}from"./ui.PYQRD8Of.js";a();
